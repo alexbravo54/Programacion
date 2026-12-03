@@ -539,7 +539,6 @@ archivos_res = (
     .select("*")
     .eq("registro_id", id_equipo_actual)
     .execute()
-)
 lista_archivos = archivos_res.data or []
 
 col_m1, col_m2, col_m3 = str_app.columns(3)
@@ -607,7 +606,6 @@ with tab1:
                             "archivo_url": url_sharepoint,
                         }).execute()
 
-                        descargar_archivo_via_flow.clear()
                         str_app.success(
                             "Archivo guardado en SharePoint y vinculado al"
                             " equipo."
@@ -629,11 +627,14 @@ with tab1:
             for idx_arc, arc in enumerate(lista_archivos):
                 nombre_arc = arc.get("nombre_archivo", "Archivo")
                 url_arc = (arc.get("archivo_url") or "").strip()
+                clave_bytes = (
+                    f"bytes_arc_{id_equipo_actual}_{idx_arc}_{nombre_arc}"
+                )
 
                 with str_app.container(border=True):
                     if url_arc:
                         col_info, col_abrir, col_desc = str_app.columns(
-                            [1.55, 1.55, 0.9]
+                            [1.55, 1.55, 0.95]
                         )
                         with col_info:
                             str_app.markdown(
@@ -647,17 +648,10 @@ with tab1:
                                 use_container_width=True,
                             )
                         with col_desc:
-                            try:
-                                bytes_archivo = descargar_archivo_via_flow(
-                                    codigo_activo=codigo_activo_actual,
-                                    nombre_equipo=descripcion_actual
-                                    or f"Equipo_{codigo_activo_actual}",
-                                    nombre_archivo=nombre_arc,
-                                    url_sharepoint=url_arc,
-                                )
+                            if clave_bytes in str_app.session_state:
                                 str_app.download_button(
                                     label="Descargar",
-                                    data=bytes_archivo,
+                                    data=str_app.session_state[clave_bytes],
                                     file_name=nombre_arc,
                                     mime=(
                                         "application/pdf"
@@ -667,8 +661,26 @@ with tab1:
                                     key=f"dl_{id_equipo_actual}_{idx_arc}",
                                     use_container_width=True,
                                 )
-                            except Exception as e:
-                                str_app.caption(f"No disponible: {e}")
+                            else:
+                                if str_app.button(
+                                    "Preparar descarga",
+                                    key=f"prep_{id_equipo_actual}_{idx_arc}",
+                                    use_container_width=True,
+                                ):
+                                    try:
+                                        bytes_archivo = descargar_archivo_via_flow(
+                                            codigo_activo=codigo_activo_actual,
+                                            nombre_equipo=descripcion_actual
+                                            or f"Equipo_{codigo_activo_actual}",
+                                            nombre_archivo=nombre_arc,
+                                            url_sharepoint=url_arc,
+                                        )
+                                        str_app.session_state[clave_bytes] = (
+                                            bytes_archivo
+                                        )
+                                        str_app.rerun()
+                                    except Exception as e:
+                                        str_app.caption(f"No disponible: {e}")
                     else:
                         str_app.markdown(
                             f"Archivo: <b>{nombre_arc}</b> — <i>Sin enlace"
