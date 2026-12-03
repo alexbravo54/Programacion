@@ -539,6 +539,7 @@ archivos_res = (
     .select("*")
     .eq("registro_id", id_equipo_actual)
     .execute()
+)
 lista_archivos = archivos_res.data or []
 
 col_m1, col_m2, col_m3 = str_app.columns(3)
